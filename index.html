@@ -1572,6 +1572,8 @@ function draw() {
     for (let s of stars) {
       let sx, sy, mirror = false;
       if (s.attached) {
+        s.x = x;
+        s.y = y;
         const key = (state === 'walk') ? 'carried_run' : 'carried_idle';
         const anim = STAR_ANIMS[key];
         const sf = frame % anim.frames;
@@ -1905,7 +1907,7 @@ document.addEventListener('mousemove', (e) => {
     }
     playerDragPrevX = newX;
     x = newX; y = newY;
-    for (let s of stars) if (s.attached) s.x = x;
+    for (let s of stars) if (s.attached) { s.x = x; s.y = y; }
     e.preventDefault();
   } else if (dragTarget === 'star' && dragStar) {
     let newX = cx - dragOffsetX, newY = cy - dragOffsetY;
