@@ -427,19 +427,20 @@ window.lanzarEstrellaVTS = function (notifyVTS = false) {
   if (!loaded.star) return;
   // (Eliminamos el 'if (isDying) return;' para que puedan caer aunque esté muerto)
 
-  if (starPhase !== 'off') {
-    if (starPhase === 'on') {
-      const maxX = (W / 4) - SPRITE_W;
-      targetX = Math.random() * maxX;
-      starPhase = 'going-left';
-      if (coinPhase === 'off' && !isDying) {
-        state = 'walk'; stateDuration = 999999; stateTimer = stateDuration;
-        setAnimation('run'); destinoX = null;
-      }
-      if (notifyVTS && window.vts?.authenticated) {
-        window.vts.triggerHotkey?.('STAR_DROP').catch(() => {});
-      }
+  if (starPhase === 'on') {
+    const maxX = (W / 4) - SPRITE_W;
+    targetX = Math.random() * maxX;
+    starPhase = 'going-left';
+    if (coinPhase === 'off' && !isDying) {
+      state = 'walk'; stateDuration = 999999; stateTimer = stateDuration;
+      setAnimation('run'); destinoX = null;
     }
+    if (notifyVTS && window.vts?.authenticated) {
+      window.vts.triggerHotkey?.('STAR_DROP').catch(() => {});
+    }
+    return;
+  }
+  if (starPhase === 'going' || starPhase === 'going-left') {
     return;
   }
 
