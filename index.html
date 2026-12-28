@@ -422,10 +422,11 @@ function eliminarEstrella(star) {
   const i = stars.indexOf(star);
   if (i >= 0) stars.splice(i, 1);
 }
-function soltarEstrella(px, py) {
+function soltarEstrella(px, py, delivered = false) {
   for (let s of stars) {
     if (s.attached) {
       s.attached = false;
+      s.delivered = delivered;
       s.x = px; s.y = SUELO();
       s.droppedFrame = Math.floor(Math.random() * 2);
       s.canvas.style.zIndex = '1';
@@ -459,28 +460,27 @@ function carryingStar() {
   return starPhase === 'on';
 }
 
+window.dejarEstrellaRincon = function (notifyVTS = false) {
+  if (isDying || starPhase !== 'on') return;
+  const maxX = (W / 4) - SPRITE_W;
+  targetX = Math.random() * maxX;
+  starPhase = 'going-left';
+  if (coinPhase === 'off') {
+    state = 'walk'; stateDuration = 999999; stateTimer = stateDuration;
+    setAnimation('run'); destinoX = null;
+  }
+  if (notifyVTS && window.vts?.authenticated) {
+    window.vts.triggerHotkey?.('STAR_DROP').catch(() => {});
+  }
+};
+
 window.lanzarEstrellaVTS = function (notifyVTS = false) {
   if (!loaded.star) return;
-  // (Eliminamos el 'if (isDying) return;' para que puedan caer aunque esté muerto)
 
-  if (starPhase !== 'off') {
-    if (starPhase === 'on') {
-      const maxX = (W / 4) - SPRITE_W;
-      targetX = Math.random() * maxX;
-      starPhase = 'going-left';
-      if (coinPhase === 'off') {
-        state = 'walk'; stateDuration = 999999; stateTimer = stateDuration;
-        setAnimation('run'); destinoX = null;
-      }
-      if (notifyVTS && window.vts?.authenticated) {
-        window.vts.triggerHotkey?.('STAR_DROP').catch(() => {});
-      }
-    }
-    return;
+  if (starPhase === 'off') {
+    if (pushPhase !== 'off') abortarEmpuje();
+    if (sittingOnCube) setSittingOnCube(null);
   }
-
-  if (pushPhase !== 'off') abortarEmpuje();
-  if (sittingOnCube) setSittingOnCube(null);
 
   let spawnX;
   if (window.vtsModel && window.vtsModel.loaded) {
@@ -491,14 +491,16 @@ window.lanzarEstrellaVTS = function (notifyVTS = false) {
   spawnX = Math.max(0, Math.min(W - SPRITE_W, spawnX));
 
   activeFallingStar = crearEstrellaCayendo(spawnX);
-  starPhase = 'falling';
 
-  if (coinPhase === 'off') {
-    state = 'idle';
-    stateDuration = 2000 + Math.random() * 2000;
-    stateTimer = stateDuration;
-    setAnimation('idle');
-    destinoX = null;
+  if (starPhase === 'off') {
+    starPhase = 'falling';
+    if (coinPhase === 'off' && !isDying) {
+      state = 'idle';
+      stateDuration = 2000 + Math.random() * 2000;
+      stateTimer = stateDuration;
+      setAnimation('idle');
+      destinoX = null;
+    }
   }
 
   if (notifyVTS && window.vts?.authenticated) {
@@ -923,23 +925,28 @@ function abortCoinCollection() {
   }
 }
 
-function resumeWaitingStar() {
-  if (starPhase !== 'waiting') return;
+function startNextStarPickup() {
   let closest = null, minDist = Infinity;
   for (let s of stars) {
-    if (!s.attached && !s.falling && s.y === SUELO()) {
+    if (!s.attached && !s.falling && !s.delivered && s.y === SUELO()) {
       const d = Math.abs(s.x - x);
       if (d < minDist) { minDist = d; closest = s; }
     }
   }
-  if (closest) {
-    targetX = closest.x;
-    starPhase = 'going';
-    state = 'walk';
-    stateDuration = 999999;
-    stateTimer = stateDuration;
-    setAnimation('run');
-    destinoX = null;
+  if (!closest) return false;
+  targetX = closest.x;
+  starPhase = 'going';
+  state = 'walk';
+  stateDuration = 999999;
+  stateTimer = stateDuration;
+  setAnimation('run');
+  destinoX = null;
+  return true;
+}
+
+function resumeWaitingStar() {
+  if (starPhase !== 'waiting') return;
+  if (startNextStarPickup()) {
     console.log('[Star] Reanudando búsqueda tras moneda');
   } else {
     starPhase = 'off';
@@ -961,28 +968,19 @@ function dropCarriedStar() {
 // TECLADO
 // ============================================================
 document.addEventListener('keydown', (e) => {
-  if (isDying) return;
-  if (e.shiftKey && e.key === 'K') { e.preventDefault(); iniciarEmpuje(); return; }
-  if (!(e.shiftKey && e.key === 'L')) return;
-  e.preventDefault();
-
-  if (starPhase === 'falling') return;
-
-  if (starPhase === 'going' || starPhase === 'going-left') {
-    if (starPhase === 'going') {
-      if (activeFallingStar && !activeFallingStar.attached) {
-        eliminarEstrella(activeFallingStar);
-        activeFallingStar = null;
-      }
-    } else if (starPhase === 'going-left') {
-      if (hasStar()) soltarEstrella(x, SUELO());
-    }
-    starPhase = 'off'; targetX = null; destinoX = null;
-    nuevoEstado(); aplicarEstado();
+  if (e.shiftKey && e.key === 'K') {
+    e.preventDefault();
+    triggerDeath(null, null);
     return;
   }
-
-  lanzarEstrellaVTS(true);
+  if (e.shiftKey && e.key === 'P') {
+    e.preventDefault();
+    if (window.dejarEstrellaRincon) window.dejarEstrellaRincon(false);
+    return;
+  }
+  if (!(e.shiftKey && e.key === 'L')) return;
+  e.preventDefault();
+  if (window.lanzarEstrellaVTS) window.lanzarEstrellaVTS(false);
 });
 
 let dragMoving = false;
@@ -1074,7 +1072,7 @@ function update(delta) {
         if (starPhase === 'going') {
           let closest = null, minDist = Infinity;
           for (let s of stars) {
-            if (!s.attached && !s.falling && s.y === SUELO()) {
+            if (!s.attached && !s.falling && !s.delivered && s.y === SUELO()) {
               const d = Math.abs(s.x - x);
               if (d < minDist) { minDist = d; closest = s; }
             }
@@ -1093,7 +1091,7 @@ function update(delta) {
             nuevoEstado(); aplicarEstado();
           }
         } else if (starPhase === 'going-left') {
-          if (hasStar()) soltarEstrella(x, SUELO());
+          if (hasStar()) soltarEstrella(x, SUELO(), true);
           starPhase = 'off'; targetX = null; destinoX = null;
           nuevoEstado(); aplicarEstado();
         }
@@ -1188,6 +1186,10 @@ function update(delta) {
     if (coin) startCoinCollection(coin);
   }
 
+  if (starPhase === 'off' && coinPhase === 'off' && !isDying && pushPhase === 'off' && !sittingOnCube && !isDragging) {
+    startNextStarPickup();
+  }
+
   if (isDragging && dragTarget === 'player') {
     frameTimer += delta;
     if (frameTimer >= FRAME_INTERVAL) {
@@ -1250,7 +1252,7 @@ function update(delta) {
             startCoinCollection(coin);
           } else {
             // Si no hay monedas, buscamos cualquier estrella que esté tirada en el suelo
-            const star = stars.find(s => !s.attached && !s.falling);
+            const star = stars.find(s => !s.attached && !s.falling && !s.delivered);
             if (star) {
               targetX = star.x;
               starPhase = 'going';
@@ -1308,7 +1310,7 @@ function update(delta) {
             startCoinCollection(coin); // Prioridad: Monedas
           } else {
             // Si no hay monedas, buscamos cualquier estrella tirada en el suelo
-            const fallenStar = stars.find(s => !s.attached && !s.falling);
+            const fallenStar = stars.find(s => !s.attached && !s.falling && !s.delivered);
             if (fallenStar) {
               targetX = fallenStar.x;
               starPhase = 'going';
@@ -2122,7 +2124,15 @@ function loop(t) {
 }
 
 ipcRenderer.on('toggle-star-mode', () => {
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'L', shiftKey: true }));
+  if (window.lanzarEstrellaVTS) window.lanzarEstrellaVTS(false);
+});
+
+ipcRenderer.on('drop-star-corner', () => {
+  if (window.dejarEstrellaRincon) window.dejarEstrellaRincon(false);
+});
+
+ipcRenderer.on('debug-death', () => {
+  triggerDeath(null, null);
 });
 
 ipcRenderer.on('launch-companion', () => {

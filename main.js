@@ -48,13 +48,13 @@ function startVTSDiscovery() {
 }
 
 app.whenReady().then(() => {
-  const { height } = screen.getPrimaryDisplay().workAreaSize;
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
 
   win = new BrowserWindow({
-    width: 2560,
-    height: 1440,
+    width,
+    height,
     x: 0,
-    y: height - 1440,
+    y: 0,
     transparent: true,
     frame: false,
     resizable: false,
@@ -91,8 +91,11 @@ app.whenReady().then(() => {
   globalShortcut.register('Shift+L', () => {
     if (win && !win.isDestroyed() && !win.isFocused()) win.webContents.send('toggle-star-mode');
   });
+  globalShortcut.register('Shift+P', () => {
+    if (win && !win.isDestroyed() && !win.isFocused()) win.webContents.send('drop-star-corner');
+  });
   globalShortcut.register('Shift+K', () => {
-    if (win && !win.isDestroyed() && !win.isFocused()) win.webContents.send('push-cube');
+    if (win && !win.isDestroyed() && !win.isFocused()) win.webContents.send('debug-death');
   });
 
   ipcMain.on('set-ignore-mouse', (_e, ignore) => {
