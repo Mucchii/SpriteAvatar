@@ -2263,6 +2263,8 @@ async function triggerHitReaction(cube, impact) {
 }
 window.triggerHitReaction = triggerHitReaction;
 
+let vtsEventsBound = false;
+
 vts.on('authenticated', async () => {
   try {
     const inputList = await vts.listInputParameters();
@@ -2276,6 +2278,9 @@ vts.on('authenticated', async () => {
   try { await vts.subscribeExpressionChanged(); } catch (e) {}
   try { await vts.subscribeHotkeyTriggered(); } catch (e) {}
 
+  if (vtsEventsBound) return;
+  vtsEventsBound = true;
+
   const CUBO_FILTER       = 'cubo';
   const POCION_FILTERS    = ['pocion', 'poción', 'potion'];
   const ESTRELLAS_FILTERS = ['estrellas'];
@@ -2286,6 +2291,7 @@ vts.on('authenticated', async () => {
   let estrellasExpressionActive = false;
   let bitsExpressionActive      = false;
   let giftExpressionActive      = false;
+  let starExprEchoSkip          = 0;
 
   vts.on('Live2DCubismCoreExpressionChangedEvent', (msg) => {
     const d = msg.data || {};
@@ -2325,7 +2331,11 @@ vts.on('authenticated', async () => {
     );
     if (estrellasNowActive && !estrellasExpressionActive) {
       estrellasExpressionActive = true;
-      if (window.lanzarEstrellaVTS) window.lanzarEstrellaVTS(false);
+      if (starExprEchoSkip > 0) {
+        starExprEchoSkip--;
+      } else if (window.lanzarEstrellaVTS) {
+        window.lanzarEstrellaVTS(false);
+      }
     } else if (!estrellasNowActive) {
       estrellasExpressionActive = false;
     }
@@ -2364,6 +2374,7 @@ vts.on('authenticated', async () => {
     }
 
     if (ESTRELLAS_FILTERS.some(f => name.includes(f) || id.includes(f))) {
+      if (!estrellasExpressionActive) starExprEchoSkip++;
       if (window.lanzarEstrellaVTS) window.lanzarEstrellaVTS(false);
     }
 
