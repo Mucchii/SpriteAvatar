@@ -984,6 +984,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 let dragMoving = false;
+let dragMoveHoldMs = 0;
 let isDragging = false;
 let dragTarget = null;
 let dragStar = null;
@@ -1197,14 +1198,16 @@ function update(delta) {
       const anim = ANIMS[currentAnim];
       if (anim && anim.frames > 1) frame = (frame + 1) % anim.frames;
     }
-    if (!dragMoving) {
+    if (dragMoveHoldMs > 0) {
+      dragMoveHoldMs = Math.max(0, dragMoveHoldMs - delta);
+    } else {
+      dragMoving = false;
       if (isDying) {
         if (currentAnim !== 'idle_colgado_muerto') setAnimation('idle_colgado_muerto');
       } else {
         if (currentAnim !== 'idle_colgando') setAnimation('idle_colgando');
       }
     }
-    dragMoving = false;
     setSpriteZ(SPRITE_Z_DEFAULT);
     return;
   }
@@ -1546,7 +1549,11 @@ function draw() {
     }
     const sx = sheetFrame * FW;
     const sy = anim.row * FH;
-    const mirror = (dir === -1);
+    const isHanging = [
+      'idle_colgando', 'izq_colgando', 'der_colgando',
+      'idle_colgado_muerto', 'izq_colgando_muerto', 'der_colgando_muerto'
+    ].includes(currentAnim);
+    const mirror = (dir === -1) && !isHanging;
 
     const activeSheet = img;
 
@@ -1893,13 +1900,12 @@ document.addEventListener('mousemove', (e) => {
       dir = 1;
       setAnimation(isDying ? 'der_colgando_muerto' : 'der_colgando');
       dragMoving = true;
+      dragMoveHoldMs = 120;
     } else if (dx < 0) {
       dir = -1;
       setAnimation(isDying ? 'izq_colgando_muerto' : 'izq_colgando');
       dragMoving = true;
-    } else {
-      setAnimation(isDying ? 'idle_colgado_muerto' : 'idle_colgando');
-      dragMoving = false;
+      dragMoveHoldMs = 120;
     }
     playerDragPrevX = newX;
     x = newX; y = newY;
