@@ -1546,11 +1546,7 @@ function draw() {
     }
     const sx = sheetFrame * FW;
     const sy = anim.row * FH;
-    const isHanging = [
-      'idle_colgando', 'izq_colgando', 'der_colgando',
-      'idle_colgado_muerto', 'izq_colgando_muerto', 'der_colgando_muerto'
-    ].includes(currentAnim);
-    const mirror = (dir === -1) && !isHanging;
+    const mirror = (dir === -1);
 
     const activeSheet = img;
 
